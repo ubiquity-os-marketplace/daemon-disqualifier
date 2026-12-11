@@ -68,4 +68,28 @@ describe("watchUserActivity", () => {
     await watchUserActivity(mockContextTemplate);
     expect(infoSpy).not.toHaveBeenCalled();
   });
+
+  it("should not post a reminder on issues.reopened when there is no assignee", async () => {
+    const postComment = mock(() => {});
+    const mockContext = {
+      ...mockContextTemplate,
+      eventName: "issues.reopened",
+      commentHandler: { postComment },
+      payload: {
+        ...mockContextTemplate.payload,
+        issue: {
+          assignees: [],
+          assignee: null,
+          title: "Unassigned Reopened Issue",
+          state: "open",
+          html_url: "https://github.com/ubiquity-os/daemon-disqualifier/issues/135",
+          labels: ["Price: 75 USD"],
+        },
+      },
+    } as unknown as ContextPlugin;
+
+    const res = await watchUserActivity(mockContext);
+    expect(res).toEqual({ message: "OK" });
+    expect(postComment).not.toHaveBeenCalled();
+  });
 });
