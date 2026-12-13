@@ -63,6 +63,26 @@ describe("watchUserActivity", () => {
     expect(warnSpy).toHaveBeenCalled();
   });
 
+  it("should not post reminder when a task is reopened with no assignee", async () => {
+    const postComment = mock(() => {});
+    const mockContext = { ...mockContextTemplate, eventName: "issues.reopened", commentHandler: { postComment } };
+    mockContext.payload = {
+      ...mockContextTemplate.payload,
+      issue: {
+        assignees: [],
+        assignee: null,
+        title: "Test Issue",
+        state: "open",
+        labels: ["Price: 1 USD"],
+        html_url: "https://github.com/ubiquity-os/test/issues/1",
+      },
+    } as unknown as ContextPlugin["payload"];
+
+    const result = await watchUserActivity(mockContext as unknown as ContextPlugin);
+    expect(result).toEqual({ message: "OK" });
+    expect(postComment).not.toHaveBeenCalled();
+  });
+
   it("should ignore an un-priced task", async () => {
     const infoSpy = spyOn(console, "info");
     await watchUserActivity(mockContextTemplate);
