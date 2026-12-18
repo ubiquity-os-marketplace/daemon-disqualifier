@@ -20,7 +20,7 @@ export async function watchUserActivity(context: ContextPlugin) {
     if (!issue.assignees?.length && !issue.assignee) {
       logger.debug(`Skipping reminder for issue ${issue.html_url} because no user is assigned.`);
       return { message: "OK" };
-        }
+    }
     const message = ["[!IMPORTANT]"];
     const priorityValue = getPriorityValue(context);
     if (context.config.pullRequestRequired) {
