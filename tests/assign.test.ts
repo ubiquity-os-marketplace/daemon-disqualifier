@@ -69,3 +69,32 @@ describe("watchUserActivity", () => {
     expect(infoSpy).not.toHaveBeenCalled();
   });
 });
+
+describe("watchUserActivity assignee guard", () => {
+  it("should not post a reminder when a reopened task has no assignee", async () => {
+    const postComment = mock(() => undefined);
+    const mockContext = {
+      logger: new Logs("debug"),
+      eventName: "issues.reopened",
+      payload: {
+        repository: { id: 123, owner: { id: 123, login: "ubiquity-os" } },
+        issue: {
+          assignees: [],
+          title: "Test Issue",
+          state: "open",
+          labels: ["Price: 1 USD"],
+        },
+      },
+      config: {
+        followUpInterval: 3600000,
+        negligenceThreshold: 7200000,
+        pullRequestRequired: true,
+      },
+      octokit: { paginate: mock(() => []), rest: { issues: { listForRepo: mock(() => []) } } },
+      commentHandler: { postComment },
+    } as unknown as ContextPlugin;
+
+    await watchUserActivity(mockContext);
+    expect(postComment).not.toHaveBeenCalled();
+  });
+});
