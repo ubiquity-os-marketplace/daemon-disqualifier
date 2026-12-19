@@ -68,4 +68,54 @@ describe("watchUserActivity", () => {
     await watchUserActivity(mockContextTemplate);
     expect(infoSpy).not.toHaveBeenCalled();
   });
+
+  it("should not post a reminder when a reopened task has no assignee", async () => {
+    const postComment = mock(() => {});
+    const mockContext = {
+      ...mockContextTemplate,
+      eventName: "issues.reopened",
+      payload: {
+        ...mockContextTemplate.payload,
+        issue: {
+          assignees: [],
+          title: "Test Issue",
+          state: "open",
+          html_url: "https://github.com/ubiquity-os/daemon-disqualifier/issues/1",
+          labels: ["Price: 1 USD"],
+        },
+      },
+      commentHandler: { postComment },
+    } as unknown as ContextPlugin;
+
+    await watchUserActivity(mockContext);
+    expect(postComment).not.toHaveBeenCalled();
+  });
+
+  it("should post a reminder when a reopened task has an assignee", async () => {
+    const postComment = mock(() => Promise.resolve({}));
+    const mockContext = {
+      ...mockContextTemplate,
+      eventName: "issues.reopened",
+      payload: {
+        ...mockContextTemplate.payload,
+        issue: {
+          assignees: [{ login: "ubiquity-os" }],
+          title: "Test Issue",
+          state: "open",
+          html_url: "https://github.com/ubiquity-os/daemon-disqualifier/issues/1",
+          labels: ["Price: 1 USD"],
+        },
+      },
+      commentHandler: { postComment },
+      adapters: {
+        issueStore: {
+          addIssue: mock(() => Promise.resolve()),
+          hasData: mock(() => Promise.resolve(false)),
+        },
+      },
+    } as unknown as ContextPlugin;
+
+    await watchUserActivity(mockContext);
+    expect(postComment).toHaveBeenCalled();
+  });
 });

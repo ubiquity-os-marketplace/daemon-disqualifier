@@ -10,12 +10,14 @@ type IssueType = RestEndpointMethodTypes["issues"]["listForRepo"]["response"]["d
 
 export async function watchUserActivity(context: ContextPlugin) {
   const { logger } = context;
+  const issue = "issue" in context.payload ? (context.payload.issue as IssueType) : null;
 
-  if (
-    ["issues.assigned", "issues.reopened"].includes(context.eventName) &&
-    "issue" in context.payload &&
-    !shouldIgnoreIssue(context.payload.issue as IssueType)
-  ) {
+  if (["issues.assigned", "issues.reopened"].includes(context.eventName) && issue && !shouldIgnoreIssue(issue)) {
+    if (!hasAssignee(issue)) {
+      return {
+        message: logger.debug(`Skipping ${context.eventName} for ${issue.html_url}: there is no assignee on the task.`).logMessage.raw,
+      };
+    }
     const message = ["[!IMPORTANT]"];
     const priorityValue = getPriorityValue(context);
     if (context.config.pullRequestRequired) {
@@ -57,6 +59,14 @@ export async function runRemindersForRepository(context: ContextPlugin, repo: Co
  */
 function shouldIgnoreIssue(issue: IssueType) {
   return issue.draft || !!issue.pull_request || issue.locked || issue.state !== "open" || parsePriceLabel(issue.labels) === null;
+}
+
+/*
+ * Reminders are only posted for tasks that currently have at least one assignee. Reopening an issue (directly or through
+ * its linked pull request) or an assignment event must not post a reminder when nobody is assigned to the task.
+ */
+function hasAssignee(issue: IssueType) {
+  return (issue.assignees?.length ?? 0) > 0 || !!issue.assignee;
 }
 
 async function updateReminders(context: ContextPlugin, repo: ContextPlugin["payload"]["repository"]) {
