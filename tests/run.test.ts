@@ -1,9 +1,15 @@
-import { describe, expect, it, mock, spyOn } from "bun:test";
+import { afterEach, describe, expect, it, mock, spyOn } from "bun:test";
 import { Logs } from "@ubiquity-os/ubiquity-os-logger";
 import { run } from "../src/run";
 import { ContextPlugin } from "../src/types/plugin-input";
 
 describe("run", () => {
+  // The spies below replace module exports; restore them so they do not leak
+  // into other test files that import the real implementations.
+  afterEach(() => {
+    mock.restore();
+  });
+
   it("closes adapters after webhook execution", async () => {
     const close = mock(() => Promise.resolve());
 
