@@ -16,6 +16,17 @@ export async function watchUserActivity(context: ContextPlugin) {
     "issue" in context.payload &&
     !shouldIgnoreIssue(context.payload.issue as IssueType)
   ) {
+    const issue = context.payload.issue as IssueType;
+    // A reopened task with nobody assigned has no one to remind: posting the
+    // reminder schedule (and tracking the issue for follow-ups) would send a
+    // reminder for a task with no assignee. Mirror the cron path, which drops
+    // unassigned issues from the store instead of reminding them.
+    if (!issue.assignees?.length && !issue.assignee) {
+      logger.debug(`Skipping reminder notice for ${issue.html_url} because no user is assigned.`);
+      await removeEntryFromDatabase(context, issue);
+      await updateCronState(context);
+      return { message: "OK" };
+    }
     const message = ["[!IMPORTANT]"];
     const priorityValue = getPriorityValue(context);
     if (context.config.pullRequestRequired) {
